@@ -25,15 +25,15 @@ def find_by_id(user_id: int, service: UsersServiceDependency) -> User:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
 
-@router.post("", response_model=UserResponseDto)
+@router.post("", response_model=UserResponseDto, status_code=status.HTTP_201_CREATED)
 def create(user_data: CreateUserDto, service: UsersServiceDependency) -> User:
     return service.create(user_data.model_dump())
 
 
-@router.put("/{user_id}", response_model=UserResponseDto)
+@router.patch("/{user_id}", response_model=UserResponseDto)
 def update(user_id: int, user_data: UpdateUserDto, service: UsersServiceDependency) -> User:
     try:
-        changes = user_data.model_dump(exclude_unset=True)
+        changes = user_data.model_dump(exclude_unset=True, exclude_none=True)
         return service.update(user_id, changes)
     except UserNotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error

@@ -1,30 +1,28 @@
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from src.users.entity import User
 
 class UsersRepository():
 
-    def __init__(self) -> None:
-        self._users: list[User] = []
-        self._id_counter = 1
+    def __init__(self, db: Session) -> None:
+        self._db = db
 
     def find_all(self) -> list[User]:
-        return self._users.copy()
+        statement = select(User)
+        return list(self._db.scalars(statement).all())
 
     def find_by_id(self, user_id: int) -> User | None:
-        return next(
-            (user for user in self._users if user.id == user_id),
-            None
-        )
-
+        return self._db.get(User, user_id)
+    
     def find_by_email(self, email: str) -> User | None:
-        return next(
-            (user for user in self._users if user.email == email),
-            None
-        )
+        statement = select(User).where(User.email == email)
+        return self._db.scalars(statement).first()
 
     def create(self, user_data: dict) -> User:
-        user = User(id=self._id_counter, **user_data)
-        self._id_counter += 1
-        self._users.append(user)
+        user = User(**user_data)
+        self._db.add(user)
+        self._db.commit()
+        self._db.refresh(user)
         return user
 
     def update(self, user_id: int, user_data: dict) -> User | None:
@@ -32,22 +30,21 @@ class UsersRepository():
         if current_user is None:
             return None
 
-        updated_data = current_user.model_dump()
-        updated_data.update(user_data)
-        updated_user = User(**updated_data)
+        for field, value in user_data.items():
+            setattr(current_user, field, value)
 
-        index = self._users.index(current_user)
-        self._users[index] = updated_user
+        self._db.commit()
+        self._db.refresh()
 
-        return updated_user
+        return current_user
 
     def delete(self, user_id: int) -> bool:
-        initial_length = len(self._users)
-        self._users = [user for user in self._users if user.id != user_id]
-        return initial_length != len(self._users)
+        user = self.find_by_id(user_id)
 
+        if user is None:
+            return False
 
-# users_repository = UsersRepository()
+        self._db.delete(user)
+        self._db.commit()
 
-# def get_users_repository() -> UsersRepository:
-#     return users_repository
+        return True
