@@ -34,7 +34,7 @@ class UsersRepository():
             setattr(current_user, field, value)
 
         self._db.commit()
-        self._db.refresh()
+        self._db.refresh(current_user)
 
         return current_user
 
